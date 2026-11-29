@@ -1,3 +1,5 @@
+import 'package:schat/features/subscription_screen/src/domain/models/subscription_plan_model.dart';
+
 abstract class SubscriptionEvent {
   const SubscriptionEvent();
 }
@@ -39,6 +41,18 @@ class RazorpayPaymentSuccessEvent extends SubscriptionEvent {
 class RazorpayPaymentFailedEvent extends SubscriptionEvent {
   final String error;
   const RazorpayPaymentFailedEvent({required this.error});
+}
+
+class ConfirmPaymentLinkSuccessEvent extends SubscriptionEvent {
+  final SubscriptionPlanModel plan;
+  final String? promoCode;
+  final String? paymentRecordId;
+
+  const ConfirmPaymentLinkSuccessEvent({
+    required this.plan,
+    this.promoCode,
+    this.paymentRecordId,
+  });
 }
 
 class ConfirmSubscriptionEvent extends SubscriptionEvent {

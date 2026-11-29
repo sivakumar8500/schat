@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:schat/core/storage/storage_service.dart';
 import 'package:schat/features/subscription_screen/src/domain/models/enroll_subscription_request.dart';
 import 'package:schat/features/subscription_screen/src/domain/models/coupon_model.dart';
 import 'package:schat/features/subscription_screen/src/domain/repositories/subscription_repository.dart';
@@ -19,6 +20,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     on<InitiatePaymentEvent>(_onInitiatePayment);
     on<RazorpayPaymentSuccessEvent>(_onRazorpayPaymentSuccess);
     on<RazorpayPaymentFailedEvent>(_onRazorpayPaymentFailed);
+    on<ConfirmPaymentLinkSuccessEvent>(_onConfirmPaymentLinkSuccess);
     on<ConfirmSubscriptionEvent>(_onConfirmSubscription);
   }
 
@@ -165,8 +167,18 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
           ),
         );
 
-        enrollRes.when(
-          success: (_) => emit(const SubscriptionSuccess()),
+        await enrollRes.when(
+          success: (sub) async {
+            try {
+              final storage = getIt<StorageService>();
+              await storage.saveIsSubscribed(true);
+              await storage.saveSubscriptionType(selectedPlan.name);
+              if (sub.endDate.isNotEmpty) {
+                await storage.saveSubscriptionExpiresAt(sub.endDate);
+              }
+            } catch (_) {}
+            emit(const SubscriptionSuccess());
+          },
           failure: (err, _) {
             emit(SubscriptionFailure(error: err));
             emit(currentState);
@@ -225,7 +237,49 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     );
 
     verifyResult.when(
-      success: (subscription) {
+      success: (subscription) async {
+        try {
+          final storage = getIt<StorageService>();
+          await storage.saveIsSubscribed(true);
+          if (currentState is SubscriptionPaymentReady) {
+            await storage.saveSubscriptionType(currentState.plan.name);
+          }
+          if (subscription.endDate.isNotEmpty) {
+            await storage.saveSubscriptionExpiresAt(subscription.endDate);
+          }
+        } catch (_) {}
+        emit(const SubscriptionSuccess());
+      },
+      failure: (message, statusCode) {
+        emit(SubscriptionFailure(error: message));
+        add(const LoadPlansEvent());
+      },
+    );
+  }
+
+  Future<void> _onConfirmPaymentLinkSuccess(
+    ConfirmPaymentLinkSuccessEvent event,
+    Emitter<SubscriptionState> emit,
+  ) async {
+    emit(const SubscriptionLoading());
+    final enrollRes = await _subscriptionRepository.enrollSubscription(
+      EnrollSubscriptionRequest(
+        planId: event.plan.id,
+        promoCode: event.promoCode ?? '',
+        paymentRecordId: event.paymentRecordId ?? 'RZP_LINK_PAYMENT',
+      ),
+    );
+
+    await enrollRes.when(
+      success: (subscription) async {
+        try {
+          final storage = getIt<StorageService>();
+          await storage.saveIsSubscribed(true);
+          await storage.saveSubscriptionType(event.plan.name);
+          if (subscription.endDate.isNotEmpty) {
+            await storage.saveSubscriptionExpiresAt(subscription.endDate);
+          }
+        } catch (_) {}
         emit(const SubscriptionSuccess());
       },
       failure: (message, statusCode) {

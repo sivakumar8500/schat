@@ -11,7 +11,6 @@ part of 'subscription_plan_model.dart';
 
 // dart format off
 T _$identity<T>(T value) => value;
-
 /// @nodoc
 mixin _$PlanFeatureItem {
 
@@ -22,8 +21,6 @@ mixin _$PlanFeatureItem {
 @pragma('vm:prefer-inline')
 $PlanFeatureItemCopyWith<PlanFeatureItem> get copyWith => _$PlanFeatureItemCopyWithImpl<PlanFeatureItem>(this as PlanFeatureItem, _$identity);
 
-  /// Serializes this PlanFeatureItem to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
@@ -31,7 +28,7 @@ bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is PlanFeatureItem&&(identical(other.title, title) || other.title == title)&&(identical(other.included, included) || other.included == included));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode => Object.hash(runtimeType,title,included);
 
@@ -207,11 +204,11 @@ return $default(_that.title,_that.included);case _:
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _PlanFeatureItem implements PlanFeatureItem {
   const _PlanFeatureItem({required this.title, this.included = true});
-  factory _PlanFeatureItem.fromJson(Map<String, dynamic> json) => _$PlanFeatureItemFromJson(json);
+  
 
 @override final  String title;
 @override@JsonKey() final  bool included;
@@ -222,17 +219,14 @@ class _PlanFeatureItem implements PlanFeatureItem {
 @pragma('vm:prefer-inline')
 _$PlanFeatureItemCopyWith<_PlanFeatureItem> get copyWith => __$PlanFeatureItemCopyWithImpl<_PlanFeatureItem>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$PlanFeatureItemToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
   return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlanFeatureItem&&(identical(other.title, title) || other.title == title)&&(identical(other.included, included) || other.included == included));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
 int get hashCode => Object.hash(runtimeType,title,included);
 
@@ -277,33 +271,30 @@ as bool,
 
 }
 
-
 /// @nodoc
 mixin _$SubscriptionPlanModel {
 
- String get id; String get name; String get description; int get price;@JsonKey(name: 'billing_cycle') String get billingCycle;@JsonKey(name: 'is_active') bool get isActive; List<PlanFeatureItem> get features;
+ String get id; String get name; String get description; int get price;@JsonKey(name: 'billing_cycle') String get billingCycle;@JsonKey(name: 'is_active') bool get isActive;@JsonKey(name: 'payment_link') String? get paymentLink; List<PlanFeatureItem> get features;
 /// Create a copy of SubscriptionPlanModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $SubscriptionPlanModelCopyWith<SubscriptionPlanModel> get copyWith => _$SubscriptionPlanModelCopyWithImpl<SubscriptionPlanModel>(this as SubscriptionPlanModel, _$identity);
 
-  /// Serializes this SubscriptionPlanModel to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubscriptionPlanModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.price, price) || other.price == price)&&(identical(other.billingCycle, billingCycle) || other.billingCycle == billingCycle)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&const DeepCollectionEquality().equals(other.features, features));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubscriptionPlanModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.price, price) || other.price == price)&&(identical(other.billingCycle, billingCycle) || other.billingCycle == billingCycle)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.paymentLink, paymentLink) || other.paymentLink == paymentLink)&&const DeepCollectionEquality().equals(other.features, features));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
-int get hashCode => Object.hash(runtimeType,id,name,description,price,billingCycle,isActive,const DeepCollectionEquality().hash(features));
+int get hashCode => Object.hash(runtimeType,id,name,description,price,billingCycle,isActive,paymentLink,const DeepCollectionEquality().hash(features));
 
 @override
 String toString() {
-  return 'SubscriptionPlanModel(id: $id, name: $name, description: $description, price: $price, billingCycle: $billingCycle, isActive: $isActive, features: $features)';
+  return 'SubscriptionPlanModel(id: $id, name: $name, description: $description, price: $price, billingCycle: $billingCycle, isActive: $isActive, paymentLink: $paymentLink, features: $features)';
 }
 
 
@@ -314,7 +305,7 @@ abstract mixin class $SubscriptionPlanModelCopyWith<$Res>  {
   factory $SubscriptionPlanModelCopyWith(SubscriptionPlanModel value, $Res Function(SubscriptionPlanModel) _then) = _$SubscriptionPlanModelCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String description, int price,@JsonKey(name: 'billing_cycle') String billingCycle,@JsonKey(name: 'is_active') bool isActive, List<PlanFeatureItem> features
+ String id, String name, String description, int price,@JsonKey(name: 'billing_cycle') String billingCycle,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'payment_link') String? paymentLink, List<PlanFeatureItem> features
 });
 
 
@@ -331,7 +322,7 @@ class _$SubscriptionPlanModelCopyWithImpl<$Res>
 
 /// Create a copy of SubscriptionPlanModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? price = null,Object? billingCycle = null,Object? isActive = null,Object? features = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? price = null,Object? billingCycle = null,Object? isActive = null,Object? paymentLink = freezed,Object? features = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -339,7 +330,8 @@ as String,description: null == description ? _self.description : description // 
 as String,price: null == price ? _self.price : price // ignore: cast_nullable_to_non_nullable
 as int,billingCycle: null == billingCycle ? _self.billingCycle : billingCycle // ignore: cast_nullable_to_non_nullable
 as String,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
-as bool,features: null == features ? _self.features : features // ignore: cast_nullable_to_non_nullable
+as bool,paymentLink: freezed == paymentLink ? _self.paymentLink : paymentLink // ignore: cast_nullable_to_non_nullable
+as String?,features: null == features ? _self.features : features // ignore: cast_nullable_to_non_nullable
 as List<PlanFeatureItem>,
   ));
 }
@@ -425,10 +417,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String description,  int price, @JsonKey(name: 'billing_cycle')  String billingCycle, @JsonKey(name: 'is_active')  bool isActive,  List<PlanFeatureItem> features)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String description,  int price, @JsonKey(name: 'billing_cycle')  String billingCycle, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'payment_link')  String? paymentLink,  List<PlanFeatureItem> features)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SubscriptionPlanModel() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.price,_that.billingCycle,_that.isActive,_that.features);case _:
+return $default(_that.id,_that.name,_that.description,_that.price,_that.billingCycle,_that.isActive,_that.paymentLink,_that.features);case _:
   return orElse();
 
 }
@@ -446,10 +438,10 @@ return $default(_that.id,_that.name,_that.description,_that.price,_that.billingC
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String description,  int price, @JsonKey(name: 'billing_cycle')  String billingCycle, @JsonKey(name: 'is_active')  bool isActive,  List<PlanFeatureItem> features)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String description,  int price, @JsonKey(name: 'billing_cycle')  String billingCycle, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'payment_link')  String? paymentLink,  List<PlanFeatureItem> features)  $default,) {final _that = this;
 switch (_that) {
 case _SubscriptionPlanModel():
-return $default(_that.id,_that.name,_that.description,_that.price,_that.billingCycle,_that.isActive,_that.features);case _:
+return $default(_that.id,_that.name,_that.description,_that.price,_that.billingCycle,_that.isActive,_that.paymentLink,_that.features);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -466,10 +458,10 @@ return $default(_that.id,_that.name,_that.description,_that.price,_that.billingC
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String description,  int price, @JsonKey(name: 'billing_cycle')  String billingCycle, @JsonKey(name: 'is_active')  bool isActive,  List<PlanFeatureItem> features)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String description,  int price, @JsonKey(name: 'billing_cycle')  String billingCycle, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'payment_link')  String? paymentLink,  List<PlanFeatureItem> features)?  $default,) {final _that = this;
 switch (_that) {
 case _SubscriptionPlanModel() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.price,_that.billingCycle,_that.isActive,_that.features);case _:
+return $default(_that.id,_that.name,_that.description,_that.price,_that.billingCycle,_that.isActive,_that.paymentLink,_that.features);case _:
   return null;
 
 }
@@ -478,11 +470,11 @@ return $default(_that.id,_that.name,_that.description,_that.price,_that.billingC
 }
 
 /// @nodoc
-@JsonSerializable()
+
 
 class _SubscriptionPlanModel implements SubscriptionPlanModel {
-  const _SubscriptionPlanModel({required this.id, required this.name, required this.description, required this.price, @JsonKey(name: 'billing_cycle') required this.billingCycle, @JsonKey(name: 'is_active') required this.isActive, final  List<PlanFeatureItem> features = const []}): _features = features;
-  factory _SubscriptionPlanModel.fromJson(Map<String, dynamic> json) => _$SubscriptionPlanModelFromJson(json);
+  const _SubscriptionPlanModel({required this.id, required this.name, required this.description, required this.price, @JsonKey(name: 'billing_cycle') required this.billingCycle, @JsonKey(name: 'is_active') required this.isActive, @JsonKey(name: 'payment_link') this.paymentLink, final  List<PlanFeatureItem> features = const []}): _features = features;
+  
 
 @override final  String id;
 @override final  String name;
@@ -490,6 +482,7 @@ class _SubscriptionPlanModel implements SubscriptionPlanModel {
 @override final  int price;
 @override@JsonKey(name: 'billing_cycle') final  String billingCycle;
 @override@JsonKey(name: 'is_active') final  bool isActive;
+@override@JsonKey(name: 'payment_link') final  String? paymentLink;
  final  List<PlanFeatureItem> _features;
 @override@JsonKey() List<PlanFeatureItem> get features {
   if (_features is EqualUnmodifiableListView) return _features;
@@ -504,23 +497,20 @@ class _SubscriptionPlanModel implements SubscriptionPlanModel {
 @pragma('vm:prefer-inline')
 _$SubscriptionPlanModelCopyWith<_SubscriptionPlanModel> get copyWith => __$SubscriptionPlanModelCopyWithImpl<_SubscriptionPlanModel>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$SubscriptionPlanModelToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SubscriptionPlanModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.price, price) || other.price == price)&&(identical(other.billingCycle, billingCycle) || other.billingCycle == billingCycle)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&const DeepCollectionEquality().equals(other._features, _features));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SubscriptionPlanModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.price, price) || other.price == price)&&(identical(other.billingCycle, billingCycle) || other.billingCycle == billingCycle)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.paymentLink, paymentLink) || other.paymentLink == paymentLink)&&const DeepCollectionEquality().equals(other._features, _features));
 }
 
-@JsonKey(includeFromJson: false, includeToJson: false)
+
 @override
-int get hashCode => Object.hash(runtimeType,id,name,description,price,billingCycle,isActive,const DeepCollectionEquality().hash(_features));
+int get hashCode => Object.hash(runtimeType,id,name,description,price,billingCycle,isActive,paymentLink,const DeepCollectionEquality().hash(_features));
 
 @override
 String toString() {
-  return 'SubscriptionPlanModel(id: $id, name: $name, description: $description, price: $price, billingCycle: $billingCycle, isActive: $isActive, features: $features)';
+  return 'SubscriptionPlanModel(id: $id, name: $name, description: $description, price: $price, billingCycle: $billingCycle, isActive: $isActive, paymentLink: $paymentLink, features: $features)';
 }
 
 
@@ -531,7 +521,7 @@ abstract mixin class _$SubscriptionPlanModelCopyWith<$Res> implements $Subscript
   factory _$SubscriptionPlanModelCopyWith(_SubscriptionPlanModel value, $Res Function(_SubscriptionPlanModel) _then) = __$SubscriptionPlanModelCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String description, int price,@JsonKey(name: 'billing_cycle') String billingCycle,@JsonKey(name: 'is_active') bool isActive, List<PlanFeatureItem> features
+ String id, String name, String description, int price,@JsonKey(name: 'billing_cycle') String billingCycle,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'payment_link') String? paymentLink, List<PlanFeatureItem> features
 });
 
 
@@ -548,7 +538,7 @@ class __$SubscriptionPlanModelCopyWithImpl<$Res>
 
 /// Create a copy of SubscriptionPlanModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? price = null,Object? billingCycle = null,Object? isActive = null,Object? features = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? price = null,Object? billingCycle = null,Object? isActive = null,Object? paymentLink = freezed,Object? features = null,}) {
   return _then(_SubscriptionPlanModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -556,7 +546,8 @@ as String,description: null == description ? _self.description : description // 
 as String,price: null == price ? _self.price : price // ignore: cast_nullable_to_non_nullable
 as int,billingCycle: null == billingCycle ? _self.billingCycle : billingCycle // ignore: cast_nullable_to_non_nullable
 as String,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
-as bool,features: null == features ? _self._features : features // ignore: cast_nullable_to_non_nullable
+as bool,paymentLink: freezed == paymentLink ? _self.paymentLink : paymentLink // ignore: cast_nullable_to_non_nullable
+as String?,features: null == features ? _self._features : features // ignore: cast_nullable_to_non_nullable
 as List<PlanFeatureItem>,
   ));
 }

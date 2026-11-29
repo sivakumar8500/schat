@@ -1,7 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'subscription_plan_model.freezed.dart';
-part 'subscription_plan_model.g.dart';
 
 @freezed
 abstract class PlanFeatureItem with _$PlanFeatureItem {
@@ -27,6 +26,7 @@ abstract class SubscriptionPlanModel with _$SubscriptionPlanModel {
     required int price,
     @JsonKey(name: 'billing_cycle') required String billingCycle,
     @JsonKey(name: 'is_active') required bool isActive,
+    @JsonKey(name: 'payment_link') String? paymentLink,
     @Default([]) List<PlanFeatureItem> features,
   }) = _SubscriptionPlanModel;
 
@@ -34,6 +34,10 @@ abstract class SubscriptionPlanModel with _$SubscriptionPlanModel {
     final id = (json['id'] ?? '').toString();
     final name = (json['name'] ?? '').toString();
     final description = (json['description'] ?? json['desc'] ?? '').toString();
+    final paymentLinkRaw = json['payment_link'] ?? json['paymentLink'];
+    final String? paymentLink = (paymentLinkRaw != null && paymentLinkRaw.toString().trim().isNotEmpty)
+        ? paymentLinkRaw.toString().trim()
+        : null;
     final priceRaw = json['price'];
     final int price;
     if (priceRaw is num) {
@@ -67,6 +71,7 @@ abstract class SubscriptionPlanModel with _$SubscriptionPlanModel {
       price: price,
       billingCycle: billingCycle,
       isActive: isActive,
+      paymentLink: paymentLink,
       features: featuresList,
     );
   }

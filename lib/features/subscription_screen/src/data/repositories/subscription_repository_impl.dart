@@ -22,6 +22,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       description: 'Basic features for personal use',
       price: 199,
       billingCycle: 'monthly',
+      paymentLink: 'https://rzp.io/rzp/LliqLghN',
       isActive: true,
     ),
     SubscriptionPlanModel(
@@ -30,6 +31,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       description: 'For individuals who need more',
       price: 299,
       billingCycle: 'monthly',
+      paymentLink: 'https://rzp.io/rzp/LliqLghN',
       isActive: true,
     ),
     SubscriptionPlanModel(
@@ -38,6 +40,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       description: 'Stay connected with your family',
       price: 499,
       billingCycle: 'monthly',
+      paymentLink: 'https://rzp.io/rzp/LliqLghN',
       isActive: true,
     ),
     SubscriptionPlanModel(
@@ -46,6 +49,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       description: 'For teams and small businesses',
       price: 799,
       billingCycle: 'monthly',
+      paymentLink: 'https://rzp.io/rzp/LliqLghN',
       isActive: true,
     ),
     SubscriptionPlanModel(
@@ -54,6 +58,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       description: 'Advanced security for organizations',
       price: 1299,
       billingCycle: 'monthly',
+      paymentLink: 'https://rzp.io/rzp/LliqLghN',
       isActive: true,
     ),
   ];
