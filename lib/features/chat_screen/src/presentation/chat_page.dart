@@ -188,6 +188,36 @@ class _ChatPageState extends State<ChatPage>
   bool _isTakingScreenshot = false;
   bool _hideBannerForCapture = false;
   String? _resolvedRecipientId;
+  String? _peerSubscriptionType;
+  bool _peerPlanResolved = false;
+
+  bool get _canDirectCaptureWithoutPermission {
+    if (_effectiveIsGroup || widget.isReadOnly || !_peerPlanResolved) {
+      return false;
+    }
+    final hasMyPaidPlan =
+        getIt.isRegistered<StorageService>() &&
+        getIt<StorageService>().isVipOrBusinessPlan();
+    if (!hasMyPaidPlan) return false;
+    final peerPlan = _peerSubscriptionType?.toLowerCase().trim() ?? '';
+    return peerPlan.isEmpty ||
+        peerPlan == 'free' ||
+        peerPlan == 'standard free' ||
+        peerPlan == 'none';
+  }
+
+  void _applyPeerPlanScreenProtection(String? subscriptionType) {
+    _peerSubscriptionType = subscriptionType;
+    _peerPlanResolved = true;
+    if (_canDirectCaptureWithoutPermission) {
+      getIt<ScreenProtectionService>().disableProtection();
+    } else if (!_isScreenRecordingActive && !_isTakingScreenshot) {
+      getIt<ScreenProtectionService>().enableProtection();
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   String get _effectiveRecipientId {
     if (widget.recipientId.isNotEmpty) return widget.recipientId;
@@ -437,7 +467,7 @@ class _ChatPageState extends State<ChatPage>
     _screenshotSubscription = getIt<ScreenProtectionService>().onScreenshot.listen((
       _,
     ) {
-      if (_isTakingScreenshot) return;
+      if (_isTakingScreenshot || _canDirectCaptureWithoutPermission) return;
       final state = _chatBloc.state;
       if (state is ChatLoaded) {
         final activeScreenshotPerm =
@@ -496,6 +526,7 @@ class _ChatPageState extends State<ChatPage>
     _screenRecordSubscription = getIt<ScreenProtectionService>().onScreenRecord.listen((
       isCaptured,
     ) {
+      if (_canDirectCaptureWithoutPermission) return;
       debugPrint(
         'ScreenProtection: Screen capture state changed: isCaptured=$isCaptured',
       );
@@ -620,6 +651,7 @@ class _ChatPageState extends State<ChatPage>
           if (matched != null) {
             if (!matched.isGroup && matched.recipient.id.isNotEmpty) {
               _resolvedRecipientId = matched.recipient.id;
+              _applyPeerPlanScreenProtection(matched.recipient.subscriptionType);
             }
             final resolvedName = matched.isGroup
                 ? (matched.groupName ?? 'Group')
@@ -728,8 +760,33 @@ class _ChatPageState extends State<ChatPage>
         } catch (_) {}
       }
 
-      // 5. Try fetching profile by recipientId as last resort
-      if (_isGenericName(_effectiveContactName) &&
+      // 5. Try fetching profile by recipientId as last resort (or to resolve peer plan)
+      if (!_peerPlanResolved &&
+          !_effectiveIsGroup &&
+          _effectiveRecipientId.isNotEmpty) {
+        try {
+          final profileResult = await getIt<ProfileRepository>().getUserById(
+            _effectiveRecipientId,
+          );
+          profileResult.when(
+            success: (user) {
+              _applyPeerPlanScreenProtection(user.subscriptionType);
+              final name = user.displayName;
+              if (name.isNotEmpty &&
+                  !_isGenericName(name) &&
+                  _isGenericName(_effectiveContactName) &&
+                  mounted) {
+                setState(() {
+                  _effectiveContactName = name;
+                  _effectiveProfilePic =
+                      user.profilePictureUrl ?? _effectiveProfilePic;
+                });
+              }
+            },
+            failure: (_, __) {},
+          );
+        } catch (_) {}
+      } else if (_isGenericName(_effectiveContactName) &&
           widget.recipientId.isNotEmpty) {
         try {
           final profileResult = await getIt<ProfileRepository>().getUserById(
@@ -737,6 +794,9 @@ class _ChatPageState extends State<ChatPage>
           );
           profileResult.when(
             success: (user) {
+              if (!_peerPlanResolved) {
+                _applyPeerPlanScreenProtection(user.subscriptionType);
+              }
               final name = user.displayName;
               if (name.isNotEmpty && !_isGenericName(name) && mounted) {
                 setState(() {
@@ -8933,11 +8993,12 @@ class _ChatPageState extends State<ChatPage>
                     'Scheduled messages',
                   ),
                   _buildMenuItem('lock_chat', lockIcon, lockLabel),
-                  _buildMenuItem(
-                    'screen_permission',
-                    Icons.security_rounded,
-                    'Request Screenshot / Record',
-                  ),
+                  if (!_canDirectCaptureWithoutPermission)
+                    _buildMenuItem(
+                      'screen_permission',
+                      Icons.security_rounded,
+                      'Request Screenshot / Record',
+                    ),
                   _buildMenuItem(
                     'new_group',
                     Icons.group_add_rounded,
@@ -13004,6 +13065,9 @@ class _ChatPageState extends State<ChatPage>
 
   void _showClearChatBottomSheet(BuildContext context) {
     final isDark = context.colors.isDark;
+    final canClearForEveryone =
+        getIt.isRegistered<StorageService>() &&
+        getIt<StorageService>().isVipOrBusinessPlan();
 
     showModalBottomSheet(
       context: context,
@@ -13063,7 +13127,9 @@ class _ChatPageState extends State<ChatPage>
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Are you sure you want to clear messages in this chat? Choose whether to clear for yourself or for both participants.',
+                    canClearForEveryone
+                        ? 'Are you sure you want to clear messages in this chat? Choose whether to clear for yourself or for both participants.'
+                        : 'Are you sure you want to clear messages in this chat for yourself?',
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.45,
@@ -13151,81 +13217,71 @@ class _ChatPageState extends State<ChatPage>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Button 2: Clear for everyone
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (getIt.isRegistered<StorageService>() &&
-                            !getIt<StorageService>().isPaidPlan()) {
+                  // Button 2: Clear for everyone (VIP & Business only)
+                  if (canClearForEveryone) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
                           Navigator.pop(sheetCtx);
-                          UpgradePlanBottomSheet.show(
-                            context,
-                            featureName: 'Clear for Everyone',
-                            description:
-                                'Upgrade your plan to clear messages for all participants. Free plan users cannot clear messages for everyone.',
-                          );
-                          return;
-                        }
-                        Navigator.pop(sheetCtx);
-                        _chatBloc.add(
-                          ClearChatEvent(
-                            conversationId: widget.conversationId,
-                            clearType: 'everyone',
-                          ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                          horizontal: 16,
-                        ),
-                        alignment: Alignment.centerLeft,
-                        backgroundColor: const Color(0xFFD92D20),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.groups_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Clear for everyone',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Permanently clears messages for all participants',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                              ],
+                          _chatBloc.add(
+                            ClearChatEvent(
+                              conversationId: widget.conversationId,
+                              clearType: 'everyone',
                             ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                            horizontal: 16,
                           ),
-                        ],
+                          alignment: Alignment.centerLeft,
+                          backgroundColor: const Color(0xFFD92D20),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.groups_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Clear for everyone',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Permanently clears messages for all participants',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 12),
 
                   // Cancel Button

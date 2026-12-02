@@ -1308,6 +1308,9 @@ class _ContactProfilePageState extends State<ContactProfilePage> {
 
   void _showClearChatBottomSheet(BuildContext context) {
     final isDark = context.colors.isDark;
+    final canClearForEveryone =
+        getIt.isRegistered<StorageService>() &&
+        getIt<StorageService>().isVipOrBusinessPlan();
 
     showModalBottomSheet(
       context: context,
@@ -1367,7 +1370,9 @@ class _ContactProfilePageState extends State<ContactProfilePage> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Are you sure you want to clear messages in this chat? Choose whether to clear for yourself or for both participants.',
+                    canClearForEveryone
+                        ? 'Are you sure you want to clear messages in this chat? Choose whether to clear for yourself or for both participants.'
+                        : 'Are you sure you want to clear messages in this chat for yourself?',
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.45,
@@ -1448,76 +1453,66 @@ class _ContactProfilePageState extends State<ContactProfilePage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Button 2: Clear for everyone
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (getIt.isRegistered<StorageService>() &&
-                            !getIt<StorageService>().isPaidPlan()) {
+                  // Button 2: Clear for everyone (VIP & Business only)
+                  if (canClearForEveryone) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
                           Navigator.pop(sheetCtx);
-                          UpgradePlanBottomSheet.show(
-                            context,
-                            featureName: 'Clear for Everyone',
-                            description:
-                                'Upgrade your plan to clear messages for all participants. Free plan users cannot clear messages for everyone.',
-                          );
-                          return;
-                        }
-                        Navigator.pop(sheetCtx);
-                        context.read<ChatBloc>().add(ClearChatEvent(
-                          conversationId: widget.conversationId,
-                          clearType: 'everyone',
-                        ));
-                      },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                        alignment: Alignment.centerLeft,
-                        backgroundColor: const Color(0xFFD92D20),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          context.read<ChatBloc>().add(ClearChatEvent(
+                            conversationId: widget.conversationId,
+                            clearType: 'everyone',
+                          ));
+                        },
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                          alignment: Alignment.centerLeft,
+                          backgroundColor: const Color(0xFFD92D20),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.groups_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Clear for everyone',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Permanently clears messages for all participants',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.groups_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Clear for everyone',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Permanently clears messages for all participants',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 12),
 
                   // Cancel Button

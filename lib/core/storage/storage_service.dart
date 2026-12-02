@@ -156,6 +156,11 @@ class StorageService {
     return true;
   }
 
+  bool isVipOrBusinessPlan() {
+    final type = getSubscriptionType()?.toLowerCase().trim() ?? '';
+    return type.contains('vip') || type.contains('business');
+  }
+
   Future<void> saveSubscriptionExpiresAt(String? expiresAt) async {
     if (expiresAt != null && expiresAt.isNotEmpty) {
       await _prefs.setString(_subscriptionExpiresAtKey, expiresAt);
