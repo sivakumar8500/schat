@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:schat/features/chat_socket_screen/src/domain/chat_socket_repository.dart';
 import 'package:schat/features/chat_screen/src/domain/repositories/chat_repository.dart';
 import 'package:schat/features/chat_screen/src/presentation/chat_page.dart';
 import 'package:schat/features/chat_screen/src/presentation/widgets/chat_lock_bottom_sheet.dart';
@@ -27,6 +29,7 @@ class _LockedChatsPageState extends State<LockedChatsPage> {
   List<SearchChatItem> _lockedChats = [];
   bool _isLoading = false;
   String? _errorMessage;
+  StreamSubscription<dynamic>? _socketSubscription;
 
   @override
   void initState() {
@@ -35,6 +38,25 @@ class _LockedChatsPageState extends State<LockedChatsPage> {
       _lockedChats = List.from(widget.initialLockedChats!);
     }
     _fetchLockedChats();
+    _listenToSocket();
+  }
+
+  void _listenToSocket() {
+    try {
+      _socketSubscription = getIt<ChatSocketRepository>().onMessage.listen((data) {
+        if (!mounted || data is! Map) return;
+        final type = (data['type'] ?? data['action'] ?? data['event'])?.toString().toLowerCase();
+        if (type == 'new_message' || type == 'message' || type == 'message_read' || type == 'read_receipt') {
+          _fetchLockedChats();
+        }
+      });
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _socketSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _fetchLockedChats() async {

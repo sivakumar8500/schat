@@ -347,17 +347,27 @@ class _MessageBubbleState extends State<MessageBubble> {
     return spans;
   }
 
-  bool get canManageRecipientPermissions =>
-      !widget.isReadOnly && isMe && !isGroup;
+  bool get canManageRecipientPermissions {
+    if (widget.isReadOnly || !isMe || isGroup) return false;
+    // If this user is not the original owner (e.g. forwarded/reshared file) and all permissions were revoked,
+    // disable admin controls completely.
+    if (!isTrueOwner && !allowView && !allowDownload && !allowShare) {
+      return false;
+    }
+    return true;
+  }
 
   bool get allowView {
+    if (!isMe && (message == '[View Restricted]' || widget.isViewOnceOpened)) {
+      return false;
+    }
     if (isGroup && !isMe) {
-      if (message == '[View Restricted]' || widget.isViewOnceOpened) {
-        return false;
-      }
       return widget.allowView;
     }
-    if (isMe && getIt.isRegistered<StorageService>()) {
+    if (isMe &&
+        isTrueOwner &&
+        (widget.allowView || widget.allowDownload || widget.allowShare) &&
+        getIt.isRegistered<StorageService>()) {
       try {
         final storage = getIt<StorageService>();
         final cleanPath = attachmentPath != null
@@ -382,7 +392,10 @@ class _MessageBubbleState extends State<MessageBubble> {
   }
 
   bool get allowDownload {
-    if (isMe && getIt.isRegistered<StorageService>()) {
+    if (isMe &&
+        isTrueOwner &&
+        (widget.allowView || widget.allowDownload || widget.allowShare) &&
+        getIt.isRegistered<StorageService>()) {
       try {
         final storage = getIt<StorageService>();
         final cleanPath = attachmentPath != null
@@ -407,7 +420,10 @@ class _MessageBubbleState extends State<MessageBubble> {
   }
 
   bool get allowShare {
-    if (isMe && getIt.isRegistered<StorageService>()) {
+    if (isMe &&
+        isTrueOwner &&
+        (widget.allowView || widget.allowDownload || widget.allowShare) &&
+        getIt.isRegistered<StorageService>()) {
       try {
         final storage = getIt<StorageService>();
         final cleanPath = attachmentPath != null
@@ -1502,7 +1518,7 @@ class _MessageBubbleState extends State<MessageBubble> {
     final textColor = context.colors.textPrimary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (!allowView && !allowDownload && !allowShare && !isMe) {
+    if (!allowView && !allowDownload && !allowShare && (!isMe || !isTrueOwner)) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 8.0),
         child: Row(
@@ -1917,10 +1933,11 @@ class _MessageBubbleState extends State<MessageBubble> {
       return const SizedBox.shrink();
     }
     const accentGreen = Color(0xFF00D084);
-    // Show share details for any 1-on-1 sender managing recipient access (and never in read-only mode)
+    // Show share details only for the 1-on-1 sender/admin when View is enabled (never for recipients or when View is revoked)
     final bool showShareDetails =
         canManageRecipientPermissions &&
-        _isMediaMessage;
+        _isMediaMessage &&
+        allowView;
 
     return Padding(
       padding: const EdgeInsets.only(
@@ -2493,7 +2510,7 @@ class _MessageBubbleState extends State<MessageBubble> {
               ? message
               : null);
 
-    final viewLocked = !allowView && !isMe;
+    final viewLocked = !allowView && (!isMe || !isTrueOwner);
 
     if (effectivePath == null &&
         attachmentBytes == null &&

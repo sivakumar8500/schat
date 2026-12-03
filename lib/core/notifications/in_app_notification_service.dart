@@ -141,21 +141,23 @@ class InAppNotificationService {
       if (senderId == null || senderId.isEmpty || (myId.isNotEmpty && senderId == myId)) return;
       if (isChatActive(conversationId: convId, senderId: senderId)) return;
       if (!_storageService.getNotificationsEnabled()) return;
-      if (convId != null && (_storageService.isChatMuted(convId) || _storageService.isChatHidden(convId))) return;
+      if (convId != null && _storageService.isChatMuted(convId)) return;
 
       final title = (data['title'] ?? notifData['title'] ?? notifData['sender_name'] ?? 'New message').toString();
       final body = (data['body'] ?? notifData['body'] ?? notifData['content'] ?? 'New message received').toString();
       final profilePic = (notifData['profile_picture_url'] ?? notifData['avatar'])?.toString();
       final isGroup = notifData['is_group'] == true || notifData['is_group'] == 'true' || notifData['isGroup'] == true || notifData['isGroup'] == 'true';
       final isLocked = notifData['is_locked'] == true || notifData['is_locked'] == 'true' || notifData['isLocked'] == true || notifData['isLocked'] == 'true' || (convId != null && _storageService.isChatLocked(convId));
+      final isHidden = notifData['is_hidden'] == true || notifData['is_hidden'] == 'true' || notifData['isHidden'] == true || notifData['isHidden'] == 'true' || (convId != null && _storageService.isChatHidden(convId));
+      final maskContent = isLocked || isHidden;
 
       final context = navigatorKey.currentContext;
       if (context != null) {
         InAppNotificationBannerManager.show(
           context: context,
-          senderName: isLocked ? 'New message for schat user' : title,
-          messageText: isLocked ? 'New message' : body,
-          profilePictureUrl: isLocked ? null : profilePic,
+          senderName: maskContent ? 'New message for schat user' : title,
+          messageText: maskContent ? 'New message' : body,
+          profilePictureUrl: maskContent ? null : profilePic,
           onTap: () {
             if (convId != null && convId.isNotEmpty) {
               if (isLocked) {
@@ -238,12 +240,6 @@ class InAppNotificationService {
       return;
     }
 
-    // Suppress notification if this individual chat is hidden
-    if (convId != null && _storageService.isChatHidden(convId)) {
-      debugPrint('InAppNotificationService: Suppressing in-app notification because chat $convId is hidden');
-      return;
-    }
-
     // CRITICAL: Suppress in-app notification if user is currently chatting with this person / in this conversation
     if (isChatActive(conversationId: convId, senderId: senderId)) {
       debugPrint('InAppNotificationService: Suppressing in-app notification because user is actively in chat with $senderId / conv $convId');
@@ -264,13 +260,15 @@ class InAppNotificationService {
     }
 
     final isLocked = convId != null && _storageService.isChatLocked(convId);
+    final isHidden = convId != null && _storageService.isChatHidden(convId);
+    final maskContent = isLocked || isHidden;
     final context = navigatorKey.currentContext;
     if (context != null) {
       InAppNotificationBannerManager.show(
         context: context,
-        senderName: isLocked ? 'New message for schat user' : title,
-        messageText: isLocked ? 'New message' : body,
-        profilePictureUrl: isLocked ? null : (message['sender_profile_pic'] ?? message['avatar'])?.toString(),
+        senderName: maskContent ? 'New message for schat user' : title,
+        messageText: maskContent ? 'New message' : body,
+        profilePictureUrl: maskContent ? null : (message['sender_profile_pic'] ?? message['avatar'])?.toString(),
         onTap: () {
           if (convId != null && convId.isNotEmpty) {
             if (isLocked) {

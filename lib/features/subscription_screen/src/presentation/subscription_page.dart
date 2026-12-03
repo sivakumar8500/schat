@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:schat/core/config/payment_config.dart';
 import 'package:schat/core/storage/storage_service.dart';
 import 'package:schat/injection.dart';
@@ -113,284 +112,6 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     }
   }
 
-  Future<void> _handlePaymentLinkCheckout({
-    required BuildContext context,
-    required SubscriptionBloc bloc,
-    required SubscriptionPlanModel plan,
-    required double finalPrice,
-    String? couponCode,
-  }) async {
-    final rawLink = plan.paymentLink?.trim();
-    if (rawLink == null || rawLink.isEmpty) {
-      bloc.add(const InitiatePaymentEvent());
-      return;
-    }
-
-    final Uri uri = Uri.parse(rawLink);
-    try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched) {
-        await launchUrl(uri);
-      }
-    } catch (e) {
-      debugPrint('Error launching payment link: $e');
-      if (context.mounted) {
-        context.showErrorNotification('Could not open payment link: $e');
-      }
-      return;
-    }
-
-    if (!context.mounted) return;
-    _showPaymentConfirmationSheet(
-      context: context,
-      bloc: bloc,
-      plan: plan,
-      finalPrice: finalPrice,
-      couponCode: couponCode,
-      paymentUrl: rawLink,
-    );
-  }
-
-  void _showPaymentConfirmationSheet({
-    required BuildContext context,
-    required SubscriptionBloc bloc,
-    required SubscriptionPlanModel plan,
-    required double finalPrice,
-    String? couponCode,
-    required String paymentUrl,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return Container(
-          decoration: BoxDecoration(
-            color: context.colors.cardBackground,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 20,
-                offset: const Offset(0, -4),
-              ),
-            ],
-          ),
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 14,
-            bottom: MediaQuery.of(sheetContext).padding.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Drag handle
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.colors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Shield / Gateway Icon
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F823B), Color(0xFF1CB854)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1CB854).withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(Icons.lock_rounded, color: Colors.white, size: 28),
-              ),
-              const SizedBox(height: 14),
-
-              Text(
-                'Complete Payment on Razorpay',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: context.colors.textPrimary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-
-              Text(
-                'We opened the payment page for ${plan.name} Plan (₹${_formatAmount(finalPrice)}). Once your transaction is finished, tap below to activate your subscription.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.colors.textSecondary,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 18),
-
-              // Plan & Link Summary Card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.colors.lightBackground,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.colors.border),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${plan.name} Plan',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: context.colors.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          '₹${_formatAmount(finalPrice)} / ${plan.billingCycle}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF14B9F1),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    InkWell(
-                      onTap: () async {
-                        try {
-                          await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication);
-                        } catch (_) {}
-                      },
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF14B9F1).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.link_rounded, size: 16, color: Color(0xFF14B9F1)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                paymentUrl,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF14B9F1),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF14B9F1)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Button 1: I Have Completed Payment
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(sheetContext);
-                    bloc.add(
-                      ConfirmPaymentLinkSuccessEvent(
-                        plan: plan,
-                        promoCode: couponCode,
-                        paymentRecordId: 'RZP_LINK_PAID_${DateTime.now().millisecondsSinceEpoch}',
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1CB854),
-                    foregroundColor: Colors.white,
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'I Have Completed Payment',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // Button 2: Re-open payment link
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication);
-                    } catch (_) {}
-                  },
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text(
-                    'Re-open Payment Page',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: context.colors.textPrimary,
-                    side: BorderSide(color: context.colors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-
-              TextButton(
-                onPressed: () => Navigator.pop(sheetContext),
-                child: Text(
-                  'Cancel',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.colors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocProvider<SubscriptionBloc>(
@@ -402,13 +123,23 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               if (state is SubscriptionPaymentReady) {
                 _openRazorpayCheckout(state);
               } else if (state is SubscriptionSuccess) {
-                context.showSuccessNotification('Subscription successful!');
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const PaymentSuccessPage(),
-                  ),
-                );
+                if (state.isFreePlan) {
+                  final label = state.planName.isNotEmpty ? state.planName : 'Free';
+                  context.showSuccessNotification('$label plan activated!');
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context, true);
+                  } else {
+                    context.read<SubscriptionBloc>().add(const LoadPlansEvent());
+                  }
+                } else {
+                  context.showSuccessNotification('Subscription successful!');
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const PaymentSuccessPage(),
+                    ),
+                  );
+                }
               } else if (state is SubscriptionFailure) {
                 context.showErrorNotification(state.error);
               }
@@ -1146,19 +877,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                                     if (!isSelected) {
                                       bloc.add(SelectPlanEvent(planIndex: index));
                                     } else {
-                                      if (finalPrice <= 0) {
-                                        bloc.add(const InitiatePaymentEvent());
-                                      } else if (plan.paymentLink != null && plan.paymentLink!.trim().isNotEmpty) {
-                                        _handlePaymentLinkCheckout(
-                                          context: context,
-                                          bloc: bloc,
-                                          plan: plan,
-                                          finalPrice: finalPrice,
-                                          couponCode: appliedCoupon?.code,
-                                        );
-                                      } else {
-                                        bloc.add(const InitiatePaymentEvent());
-                                      }
+                                      bloc.add(const InitiatePaymentEvent());
                                     }
                                   },
                             style: ElevatedButton.styleFrom(

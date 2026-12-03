@@ -285,6 +285,10 @@ class StorageService {
     return _prefs.getStringList(_mutedChatsKey) ?? [];
   }
 
+  Future<void> setLockedChats(List<String> conversationIds) async {
+    await _prefs.setStringList(_lockedChatsKey, conversationIds.toSet().toList());
+  }
+
   Future<void> saveChatLocked(String conversationId, bool isLocked) async {
     final list = List<String>.from(_prefs.getStringList(_lockedChatsKey) ?? []);
     if (isLocked) {
@@ -298,6 +302,10 @@ class StorageService {
   bool isChatLocked(String conversationId) {
     final list = _prefs.getStringList(_lockedChatsKey) ?? [];
     return list.contains(conversationId);
+  }
+
+  Future<void> setHiddenChats(List<String> conversationIds) async {
+    await _prefs.setStringList(_hiddenChatsKey, conversationIds.toSet().toList());
   }
 
   Future<void> saveChatHidden(String conversationId, bool isHidden) async {

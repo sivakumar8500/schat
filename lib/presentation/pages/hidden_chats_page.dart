@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:schat/core/storage/storage_service.dart';
+import 'package:schat/features/chat_socket_screen/src/domain/chat_socket_repository.dart';
 import 'package:schat/features/dashboard_screen/src/domain/models/chat_model.dart';
 import 'package:schat/features/dashboard_screen/src/domain/repositories/dashboard_repository.dart';
 import 'package:schat/features/dashboard_screen/src/presentation/bloc/chats_bloc.dart';
@@ -24,6 +26,7 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
   List<ChatModel> _hiddenChats = [];
   bool _isLoading = true;
   String _searchQuery = '';
+  StreamSubscription<dynamic>? _socketSubscription;
 
   @override
   void initState() {
@@ -36,16 +39,32 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
       }
     });
     _fetchHiddenChats();
+    _listenToSocket();
+  }
+
+  void _listenToSocket() {
+    try {
+      _socketSubscription = getIt<ChatSocketRepository>().onMessage.listen((data) {
+        if (!mounted || data is! Map) return;
+        final type = (data['type'] ?? data['action'] ?? data['event'])?.toString().toLowerCase();
+        if (type == 'new_message' || type == 'message' || type == 'message_read' || type == 'read_receipt') {
+          _fetchHiddenChats(showLoader: false);
+        }
+      });
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _socketSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchHiddenChats() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchHiddenChats({bool showLoader = true}) async {
+    if (showLoader && _hiddenChats.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     try {
       final result = await getIt<DashboardRepository>().getHiddenChats();
       result.when(

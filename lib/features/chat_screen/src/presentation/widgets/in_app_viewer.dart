@@ -6,7 +6,6 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:schat/utils/common_fontstyles.dart';
-import 'package:schat/utils/common_colors.dart';
 import 'package:schat/utils/common_icons.dart';
 import 'package:schat/utils/common_spaces.dart';
 import 'package:schat/utils/platform_view_helper/platform_view_helper.dart';
@@ -23,8 +22,6 @@ import 'package:schat/common/widgets/upgrade_plan_bottom_sheet.dart';
 import 'package:schat/features/chat_screen/src/presentation/widgets/view_once_icon_widget.dart';
 import 'package:schat/features/chat_screen/src/presentation/widgets/in_app_word_viewer.dart';
 import 'package:schat/features/chat_screen/src/presentation/widgets/in_app_excel_viewer.dart';
-import 'package:schat/utils/common_notifications.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:schat/features/chat_screen/src/domain/repositories/chat_repository.dart';
 import 'package:schat/features/chat_socket_screen/src/domain/chat_socket_repository.dart';
 import 'package:schat/injection.dart';
@@ -913,6 +910,8 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
   bool _isLoading = true;
   bool _hasError = false;
   bool _isNativeBinaryDoc = false;
+  String? _resolvedLocalPath;
+  File? _tempFileToCleanup;
 
   @override
   void initState() {
@@ -920,30 +919,90 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
     _initializeController();
   }
 
-  void _initializeController() {
-    final String path = widget.url;
-    final bool isLocal = !path.startsWith('http://') && !path.startsWith('https://');
+  @override
+  void dispose() {
+    if (_tempFileToCleanup != null) {
+      getIt<SecureAttachmentService>().cleanupTempFile(_tempFileToCleanup);
+    }
+    super.dispose();
+  }
 
-    final cleanName = widget.fileName.toLowerCase();
+  String _cleanFileName() {
+    var clean = widget.fileName.trim();
+    while (clean.toLowerCase().endsWith('.enc')) {
+      clean = clean.substring(0, clean.length - 4);
+    }
+    return clean.isEmpty ? 'document' : clean;
+  }
+
+  String _resolveExtension(String cleanName, String path) {
     final cleanPath = path.toLowerCase().replaceAll('file://', '').split('?').first;
-    final isRenderableHtmlOrText = cleanName.endsWith('.html') ||
-        cleanName.endsWith('.htm') ||
-        cleanName.endsWith('.txt') ||
-        cleanName.endsWith('.json') ||
-        cleanName.endsWith('.csv') ||
-        cleanName.endsWith('.xml') ||
-        cleanName.endsWith('.md') ||
-        cleanPath.endsWith('.html') ||
-        cleanPath.endsWith('.htm') ||
-        cleanPath.endsWith('.txt') ||
-        cleanPath.endsWith('.json') ||
-        cleanPath.endsWith('.csv') ||
-        cleanPath.endsWith('.xml') ||
-        cleanPath.endsWith('.md');
+    final lowerName = cleanName.toLowerCase();
+    if (lowerName.contains('.')) {
+      return lowerName.split('.').last.trim();
+    }
+    if (cleanPath.contains('.')) {
+      return cleanPath.split('.').last.trim();
+    }
+    return '';
+  }
 
-    if (!isRenderableHtmlOrText) {
-      // Native binary document (pdf, docx, xlsx, pptx, zip, etc.)
-      // Never pass to WebView, which cannot render binary docs on Android and hangs with infinite spinner!
+  Future<void> _initializeController() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+        _isNativeBinaryDoc = false;
+      });
+    }
+
+    String path = widget.url.trim();
+    final cleanName = _cleanFileName();
+    final isRemote = path.startsWith('http://') || path.startsWith('https://');
+
+    if (isRemote) {
+      try {
+        final downloaded = await getIt<SecureAttachmentService>().getDecryptedTempFileForViewing(
+          url: path,
+          fileName: cleanName,
+        );
+        _tempFileToCleanup = downloaded;
+        path = downloaded.path;
+      } catch (e) {
+        debugPrint('MobileDocumentViewer: Remote download failed -> $e');
+        if (mounted) {
+          setState(() {
+            _hasError = true;
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+    }
+
+    final cleanPath = path.replaceAll('file://', '');
+    final localFile = File(cleanPath);
+    if (!localFile.existsSync()) {
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+
+    _resolvedLocalPath = cleanPath;
+    final ext = _resolveExtension(cleanName, cleanPath);
+
+    // Native in-app viewers handle these formats directly in build()
+    if (ext == 'pdf' ||
+        ext == 'doc' ||
+        ext == 'docx' ||
+        ext == 'xls' ||
+        ext == 'xlsx' ||
+        ['txt', 'text', 'json', 'csv', 'xml', 'md', 'log'].contains(ext) ||
+        ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'bmp'].contains(ext)) {
       if (mounted) {
         setState(() {
           _isNativeBinaryDoc = true;
@@ -953,12 +1012,18 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
       return;
     }
 
-    if (isLocal) {
-      final file = File(path.replaceAll('file://', ''));
-      if (!file.existsSync()) {
-        if (mounted) setState(() => _hasError = true);
-        return;
+    final canRenderInWebView = ext == 'html' ||
+        ext == 'htm' ||
+        (Platform.isIOS && ['ppt', 'pptx', 'rtf', 'pages', 'numbers', 'key'].contains(ext));
+
+    if (!canRenderInWebView) {
+      if (mounted) {
+        setState(() {
+          _isNativeBinaryDoc = true;
+          _isLoading = false;
+        });
       }
+      return;
     }
 
     _controller = WebViewController()
@@ -974,33 +1039,67 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
           },
           onWebResourceError: (WebResourceError error) {
             debugPrint('WebView Error: ${error.description}');
-            if (mounted) setState(() => _hasError = true);
+            if (mounted) {
+              setState(() {
+                _hasError = true;
+                _isLoading = false;
+              });
+            }
           },
         ),
       );
 
-    if (isLocal) {
-      final cleanPath = path.replaceAll('file://', '');
-      debugPrint('MobileDocumentViewer: Loading local file -> $cleanPath');
-      _controller!.loadFile(cleanPath);
-    } else {
-      final googleDocsUrl =
-          'https://docs.google.com/viewer?url=${Uri.encodeComponent(path)}&embedded=true';
-      debugPrint('MobileDocumentViewer: Loading remote doc -> $googleDocsUrl');
-      _controller!.loadRequest(Uri.parse(googleDocsUrl));
-    }
+    debugPrint('MobileDocumentViewer: Loading local file in-app -> $cleanPath');
+    _controller!.loadFile(cleanPath);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_hasError || _isNativeBinaryDoc) {
-      var clean = widget.fileName;
-      while (clean.toLowerCase().endsWith('.enc')) {
-        clean = clean.substring(0, clean.length - 4);
+    if (_isLoading && _controller == null) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: Colors.white),
+            SizedBox(height: 16),
+            Text('Loading document...', style: TextStyle(color: Colors.white70)),
+          ],
+        ),
+      );
+    }
+
+    final clean = _cleanFileName();
+    final cleanPath = _resolvedLocalPath ?? widget.url.replaceAll('file://', '');
+    final hasLocalFile = !cleanPath.startsWith('http://') &&
+        !cleanPath.startsWith('https://') &&
+        File(cleanPath).existsSync();
+    final ext = _resolveExtension(clean, cleanPath);
+
+    if (hasLocalFile && _isNativeBinaryDoc) {
+      if (ext == 'pdf') {
+        return _InAppPdfViewer(filePath: cleanPath, fileName: clean);
       }
-      final cleanPath = widget.url.replaceAll('file://', '');
-      final isLocal = !cleanPath.startsWith('http://') && !cleanPath.startsWith('https://');
-      final ext = clean.contains('.') ? clean.split('.').last.toLowerCase() : '';
+      if (ext == 'doc' || ext == 'docx') {
+        return InAppWordViewer(filePath: cleanPath, fileName: clean);
+      }
+      if (ext == 'xls' || ext == 'xlsx') {
+        return InAppExcelViewer(filePath: cleanPath, fileName: clean);
+      }
+      if (['txt', 'text', 'json', 'csv', 'xml', 'md', 'log'].contains(ext)) {
+        return _InAppTextViewer(filePath: cleanPath, fileName: clean);
+      }
+      if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'bmp'].contains(ext)) {
+        return InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 6.0,
+          child: Center(
+            child: Image.file(File(cleanPath), fit: BoxFit.contain),
+          ),
+        );
+      }
+    }
+
+    if (_hasError || _isNativeBinaryDoc) {
       final isPdf = ext == 'pdf';
       final isVideo = ['mp4', 'mov', 'mkv', 'avi', '3gp', 'webm', 'flv', 'm4v'].contains(ext);
       final isAudio = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac', 'amr'].contains(ext);
@@ -1009,19 +1108,6 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
       final isExcel = ext == 'xls' || ext == 'xlsx';
       final isPpt = ext == 'ppt' || ext == 'pptx';
       final isZip = ext == 'zip' || ext == 'rar' || ext == '7z' || ext == 'tar' || ext == 'gz';
-
-      if (isWord && isLocal && File(cleanPath).existsSync()) {
-        return InAppWordViewer(
-          filePath: cleanPath,
-          fileName: clean,
-        );
-      }
-      if (isExcel && isLocal && File(cleanPath).existsSync()) {
-        return InAppExcelViewer(
-          filePath: cleanPath,
-          fileName: clean,
-        );
-      }
 
       final icon = isPdf
           ? Icons.picture_as_pdf
@@ -1041,10 +1127,6 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
                                       ? Icons.folder_zip
                                       : Icons.insert_drive_file_rounded;
 
-      final label = isPdf
-          ? 'Open with External PDF Reader'
-          : (isLocal ? 'Open with App' : 'Save to Downloads');
-
       return Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -1054,45 +1136,29 @@ class _MobileDocumentViewerState extends State<_MobileDocumentViewer> {
               Icon(icon, color: Colors.white54, size: 64),
               const SizedBox(height: 16),
               Text(
-                'Document: $clean',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                clean,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                isPdf
-                    ? 'Tap below to open or save the PDF file'
-                    : (isLocal
-                        ? 'Tap below to open or share this document'
-                        : 'Tap below to save the file to Downloads'),
+                _hasError
+                    ? 'Could not load this file in-app. Tap below to retry.'
+                    : 'Preview is not available for .${ext.isEmpty ? 'bin' : ext} files inside the app.',
                 style: const TextStyle(color: Colors.white70),
                 textAlign: TextAlign.center,
               ),
-              if (!widget.isReadOnly && isLocal && File(cleanPath).existsSync()) ...[
-                const SizedBox(height: 24),
+              if (_hasError) ...[
+                const SizedBox(height: 20),
                 ElevatedButton.icon(
-                  icon: const Icon(Icons.open_in_new),
-                  label: Text(label),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Retry'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: context.colors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    backgroundColor: const Color(0xFF00D084),
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   ),
-                  onPressed: () async {
-                    String sharePath = cleanPath;
-                    final bool isEnc = sharePath.toLowerCase().endsWith('.enc') ||
-                        (!kIsWeb && SecureAttachmentService.isFileEncryptedSync(sharePath));
-                    if (isEnc) {
-                      try {
-                        final decFile = await getIt<SecureAttachmentService>().decryptToTemporaryFile(
-                          encryptedFilePath: sharePath,
-                          originalFileName: clean,
-                        );
-                        sharePath = decFile.path;
-                      } catch (_) {}
-                    }
-                    Share.shareXFiles([XFile(sharePath, name: clean)]);
-                  },
+                  onPressed: _initializeController,
                 ),
               ],
             ],
@@ -2230,33 +2296,31 @@ class _InAppPdfViewerState extends State<_InAppPdfViewer> {
   int _currentPage = 0;
   bool _isReady = false;
   String _errorMessage = '';
-  Timer? _fallbackTimer;
-  bool _showFallback = false;
+  bool _useWebViewFallback = false;
+  WebViewController? _webViewController;
+  int _reloadKey = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    // Modern Android (API 35/36 with Vulkan/Impeller) can fail native Pdfium platform view buffer allocation
-    // without invoking onRender or onError. Fallback automatically after 2.5s to ensure zero hang.
-    _fallbackTimer = Timer(const Duration(milliseconds: 2500), () {
-      if (mounted && !_isReady) {
-        setState(() => _showFallback = true);
-      }
-    });
+  void _activateInAppWebViewFallback() {
+    if (!Platform.isIOS) return;
+    final cleanPath = widget.filePath.replaceAll('file://', '');
+    final ctrl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..loadFile(cleanPath);
+    if (mounted) {
+      setState(() {
+        _webViewController = ctrl;
+        _useWebViewFallback = true;
+        _errorMessage = '';
+      });
+    }
   }
 
-  @override
-  void dispose() {
-    _fallbackTimer?.cancel();
-    super.dispose();
-  }
-
-  Widget _buildPdfFallback(BuildContext context) {
+  Widget _buildPdfErrorView(BuildContext context) {
     var cleanName = widget.fileName;
     while (cleanName.toLowerCase().endsWith('.enc')) {
       cleanName = cleanName.substring(0, cleanName.length - 4);
     }
-    final cleanPath = widget.filePath.replaceAll('file://', '');
 
     return Center(
       child: Padding(
@@ -2274,43 +2338,28 @@ class _InAppPdfViewerState extends State<_InAppPdfViewer> {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Tap below to open and read this PDF in your default PDF reader',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+            Text(
+              _errorMessage.isNotEmpty ? _errorMessage : 'Unable to render this PDF in-app.',
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              icon: const Icon(Icons.open_in_new, size: 20),
-              label: const Text('Open with PDF Reader', style: TextStyle(fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.refresh, size: 20),
+              label: const Text('Reload PDF', style: TextStyle(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: context.colors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                backgroundColor: const Color(0xFF00D084),
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              onPressed: () async {
-                String? targetPath = cleanPath;
-                if (!File(targetPath).existsSync()) {
-                  targetPath = SecureAttachmentService.findCachedLocalPath(widget.filePath) ??
-                      SecureAttachmentService.findLocalFile(pathOrKey: widget.filePath, fileName: cleanName);
-                }
-                if (targetPath != null && File(targetPath).existsSync()) {
-                  final bool isEnc = targetPath.toLowerCase().endsWith('.enc') ||
-                      (!kIsWeb && SecureAttachmentService.isFileEncryptedSync(targetPath));
-                  if (isEnc) {
-                    try {
-                      final decFile = await getIt<SecureAttachmentService>().decryptToTemporaryFile(
-                        encryptedFilePath: targetPath,
-                        originalFileName: cleanName,
-                      );
-                      targetPath = decFile.path;
-                    } catch (_) {}
-                  }
-                  Share.shareXFiles([XFile(targetPath!, name: cleanName)]);
-                } else {
-                  context.showInfoNotification('PDF file is not available on local storage');
-                }
+              onPressed: () {
+                setState(() {
+                  _errorMessage = '';
+                  _isReady = false;
+                  _useWebViewFallback = false;
+                  _reloadKey++;
+                });
               },
             ),
           ],
@@ -2321,13 +2370,18 @@ class _InAppPdfViewerState extends State<_InAppPdfViewer> {
 
   @override
   Widget build(BuildContext context) {
-    if (_showFallback || _errorMessage.isNotEmpty) {
-      return _buildPdfFallback(context);
+    if (_useWebViewFallback && _webViewController != null) {
+      return WebViewWidget(controller: _webViewController!);
+    }
+
+    if (_errorMessage.isNotEmpty) {
+      return _buildPdfErrorView(context);
     }
 
     return Stack(
       children: [
         PDFView(
+          key: ValueKey(_reloadKey),
           filePath: widget.filePath.replaceAll('file://', ''),
           enableSwipe: true,
           swipeHorizontal: false,
@@ -2338,30 +2392,32 @@ class _InAppPdfViewerState extends State<_InAppPdfViewer> {
           fitPolicy: FitPolicy.WIDTH,
           preventLinkNavigation: false,
           onRender: (pages) {
-            _fallbackTimer?.cancel();
             if (mounted) {
               setState(() {
                 _totalPages = pages ?? 0;
                 _isReady = true;
-                _showFallback = false;
               });
             }
           },
           onError: (error) {
-            _fallbackTimer?.cancel();
+            if (Platform.isIOS) {
+              _activateInAppWebViewFallback();
+              return;
+            }
             if (mounted) {
               setState(() {
                 _errorMessage = error.toString();
-                _showFallback = true;
               });
             }
           },
           onPageError: (page, error) {
-            _fallbackTimer?.cancel();
+            if (Platform.isIOS) {
+              _activateInAppWebViewFallback();
+              return;
+            }
             if (mounted) {
               setState(() {
                 _errorMessage = 'Page $page error: $error';
-                _showFallback = true;
               });
             }
           },

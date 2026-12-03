@@ -360,6 +360,20 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         allowShare: share,
       );
     }
+    if (m.content == '[View Restricted]' || (!m.allowView && !m.allowDownload && !m.allowShare)) {
+      _storageService.saveSenderMediaPermissions(
+        m.id,
+        allowView: false,
+        allowDownload: false,
+        allowShare: false,
+      );
+      return m.copyWith(
+        userView: 'send',
+        allowView: false,
+        allowDownload: false,
+        allowShare: false,
+      );
+    }
     final cleanUrl = (m.mediaUrl != null && m.mediaUrl!.isNotEmpty) ? m.mediaUrl!.split('?').first : null;
     final mediaId = SecureAttachmentService.findMediaId(m.mediaUrl);
     final saved = _storageService.getSenderMediaPermissions(m.id) ??
@@ -1375,6 +1389,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                   allowDownload: allowDownload,
                   allowShare: allowShare,
                 );
+              } else if (m.content == '[View Restricted]' || (!m.allowView && !m.allowDownload && !m.allowShare)) {
+                allowView = false;
+                allowDownload = false;
+                allowShare = false;
+                _storageService.saveSenderMediaPermissions(
+                  m.id,
+                  allowView: false,
+                  allowDownload: false,
+                  allowShare: false,
+                );
               } else {
                 final cleanUrl = (m.mediaUrl != null && m.mediaUrl!.isNotEmpty) ? m.mediaUrl!.split('?').first : null;
                 final saved = _storageService.getSenderMediaPermissions(m.id) ??
@@ -1391,12 +1415,11 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                 }
               }
             } else {
-              // Recipient message (!isMine): If cached message was already granted and has valid mediaUrl,
-              // don't drop to restricted unless cached message was already restricted or server explicitly revoked it
-              if (cached.allowView && (cached.mediaUrl != null && cached.mediaUrl!.isNotEmpty)) {
-                if (!m.allowView && m.content == '[View Restricted]' && cached.content != '[View Restricted]') {
-                  allowView = true;
-                }
+              // Recipient message (!isMine): always trust server revocation when access is restricted
+              if (m.content == '[View Restricted]' || (!m.allowView && !m.allowDownload && !m.allowShare)) {
+                allowView = false;
+                allowDownload = false;
+                allowShare = false;
               }
             }
 
@@ -1740,6 +1763,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                   allowView: allowView,
                   allowDownload: allowDownload,
                   allowShare: allowShare,
+                );
+              } else if (m.content == '[View Restricted]' || (!m.allowView && !m.allowDownload && !m.allowShare)) {
+                allowView = false;
+                allowDownload = false;
+                allowShare = false;
+                _storageService.saveSenderMediaPermissions(
+                  m.id,
+                  allowView: false,
+                  allowDownload: false,
+                  allowShare: false,
                 );
               } else {
                 final cleanUrl = (m.mediaUrl != null && m.mediaUrl!.isNotEmpty) ? m.mediaUrl!.split('?').first : null;

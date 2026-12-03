@@ -26,8 +26,34 @@ class DashboardRepositoryImpl implements DashboardRepository {
         List<dynamic> list = [];
         if (json is List) {
           list = json;
-        } else if (json is Map && json['conversations'] is List) {
-          list = json['conversations'] as List;
+        } else if (json is Map) {
+          if (json['conversations'] is List) {
+            list = json['conversations'] as List;
+          }
+          try {
+            final storage = getIt<StorageService>();
+            final rawHidden = (json['hidden_conversations'] ??
+                    json['hiddenConversations'] ??
+                    json['hided_conversations'] ??
+                    json['hidedConversations']) as List?;
+            if (rawHidden != null) {
+              final hiddenIds = rawHidden
+                  .whereType<Map>()
+                  .map((e) => (e['_id'] ?? e['id'])?.toString() ?? '')
+                  .where((id) => id.isNotEmpty)
+                  .toList();
+              storage.setHiddenChats(hiddenIds);
+            }
+            final rawLocked = (json['locked_conversations'] ?? json['lockedConversations']) as List?;
+            if (rawLocked != null) {
+              final lockedIds = rawLocked
+                  .whereType<Map>()
+                  .map((e) => (e['_id'] ?? e['id'])?.toString() ?? '')
+                  .where((id) => id.isNotEmpty)
+                  .toList();
+              storage.setLockedChats(lockedIds);
+            }
+          } catch (_) {}
         }
         return list.map((e) => ChatModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
       },
@@ -211,13 +237,11 @@ class DashboardRepositoryImpl implements DashboardRepository {
               [];
         }
         final chats = list.map((e) => ChatModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-        for (final c in chats) {
-          if (c.id.isNotEmpty) {
-            try {
-              getIt<StorageService>().saveChatHidden(c.id, true);
-            } catch (_) {}
-          }
-        }
+        try {
+          getIt<StorageService>().setHiddenChats(
+            chats.map((c) => c.id).where((id) => id.isNotEmpty).toList(),
+          );
+        } catch (_) {}
         return chats;
       },
     );
@@ -237,13 +261,11 @@ class DashboardRepositoryImpl implements DashboardRepository {
           list = (json['locked_conversations'] ?? json['lockedConversations'] ?? json['conversations']) as List;
         }
         final chats = list.map((e) => ChatModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-        for (final c in chats) {
-          if (c.id.isNotEmpty) {
-            try {
-              getIt<StorageService>().saveChatLocked(c.id, true);
-            } catch (_) {}
-          }
-        }
+        try {
+          getIt<StorageService>().setLockedChats(
+            chats.map((c) => c.id).where((id) => id.isNotEmpty).toList(),
+          );
+        } catch (_) {}
         return chats;
       },
     );

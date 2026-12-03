@@ -200,8 +200,7 @@ class _ChatPageState extends State<ChatPage>
         getIt<StorageService>().isVipOrBusinessPlan();
     if (!hasMyPaidPlan) return false;
     final peerPlan = _peerSubscriptionType?.toLowerCase().trim() ?? '';
-    return peerPlan.isEmpty ||
-        peerPlan == 'free' ||
+    return peerPlan == 'free' ||
         peerPlan == 'standard free' ||
         peerPlan == 'none';
   }
@@ -651,7 +650,10 @@ class _ChatPageState extends State<ChatPage>
           if (matched != null) {
             if (!matched.isGroup && matched.recipient.id.isNotEmpty) {
               _resolvedRecipientId = matched.recipient.id;
-              _applyPeerPlanScreenProtection(matched.recipient.subscriptionType);
+              final cachedPeerPlan = matched.recipient.subscriptionType?.trim();
+              if (cachedPeerPlan != null && cachedPeerPlan.isNotEmpty) {
+                _applyPeerPlanScreenProtection(cachedPeerPlan);
+              }
             }
             final resolvedName = matched.isGroup
                 ? (matched.groupName ?? 'Group')
@@ -770,7 +772,7 @@ class _ChatPageState extends State<ChatPage>
           );
           profileResult.when(
             success: (user) {
-              _applyPeerPlanScreenProtection(user.subscriptionType);
+              _applyPeerPlanScreenProtection(user.subscriptionType ?? 'Free');
               final name = user.displayName;
               if (name.isNotEmpty &&
                   !_isGenericName(name) &&
@@ -795,7 +797,7 @@ class _ChatPageState extends State<ChatPage>
           profileResult.when(
             success: (user) {
               if (!_peerPlanResolved) {
-                _applyPeerPlanScreenProtection(user.subscriptionType);
+                _applyPeerPlanScreenProtection(user.subscriptionType ?? 'Free');
               }
               final name = user.displayName;
               if (name.isNotEmpty && !_isGenericName(name) && mounted) {

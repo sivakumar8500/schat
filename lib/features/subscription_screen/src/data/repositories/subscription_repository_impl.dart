@@ -99,17 +99,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     );
     return result.when(
       success: (subscription) => ApiResult.success(subscription),
-      failure: (message, statusCode) {
-        final mockSub = SubscriptionModel(
-          id: 'sub_${DateTime.now().millisecondsSinceEpoch}',
-          userId: 'test_user',
-          planId: request.planId,
-          status: 'active',
-          startDate: DateTime.now().toIso8601String(),
-          endDate: DateTime.now().add(const Duration(days: 30)).toIso8601String(),
-        );
-        return ApiResult.success(mockSub);
-      },
+      failure: (message, statusCode) => ApiResult.failure(message, statusCode: statusCode),
     );
   }
 

@@ -91,7 +91,13 @@ class SubscriptionPaymentReady extends SubscriptionState {
 }
 
 class SubscriptionSuccess extends SubscriptionState {
-  const SubscriptionSuccess();
+  final bool isFreePlan;
+  final String planName;
+
+  const SubscriptionSuccess({
+    this.isFreePlan = false,
+    this.planName = '',
+  });
 }
 
 class SubscriptionFailure extends SubscriptionState {

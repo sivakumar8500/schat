@@ -314,17 +314,6 @@ class PushNotificationService {
       return;
     }
 
-    final bool isHidden = message.data['is_hidden'] == 'true' ||
-        message.data['is_hidden'] == true ||
-        message.data['isHidden'] == 'true' ||
-        message.data['isHidden'] == true ||
-        (convId != null && storage.isChatHidden(convId));
-
-    if (isHidden) {
-      debugPrint('PushNotificationService: Suppressing foreground notification because chat $convId is hidden');
-      return;
-    }
-
     try {
       final inAppService = getIt<InAppNotificationService>();
       if (inAppService.isChatActive(conversationId: convId, senderId: senderId)) {
@@ -557,17 +546,6 @@ class PushNotificationService {
         data['isLocked'] == 'true' ||
         data['isLocked'] == true ||
         (convId != null && storage.isChatLocked(convId));
-
-    final bool isHidden = data['is_hidden'] == 'true' ||
-        data['is_hidden'] == true ||
-        data['isHidden'] == 'true' ||
-        data['isHidden'] == true ||
-        (convId != null && storage.isChatHidden(convId));
-
-    if (isHidden) {
-      debugPrint('PushNotificationService: Suppressing pending notification because chat $convId is hidden');
-      return;
-    }
 
     if (convId != null && convId.isNotEmpty) {
       if (isLocked) {
@@ -896,12 +874,7 @@ class PushNotificationService {
         message.data['isHidden'] == true ||
         (convId != null && storage.isChatHidden(convId));
 
-    if (isHidden) {
-      debugPrint('PushNotificationService: Suppressing local notification because chat $convId is hidden');
-      return;
-    }
-
-    if (isLocked) {
+    if (isLocked || isHidden) {
       title = 'New message for schat user';
       body = 'New message';
     } else {
@@ -972,6 +945,12 @@ class PushNotificationService {
 
     final payloadMap = Map<String, dynamic>.from(message.data);
     if (isLocked) {
+      payloadMap['is_locked'] = 'true';
+    }
+    if (isHidden) {
+      payloadMap['is_hidden'] = 'true';
+    }
+    if (isLocked || isHidden) {
       payloadMap['title'] = 'New message for schat user';
       payloadMap['sender_name'] = 'New message for schat user';
       payloadMap['senderName'] = 'New message for schat user';
@@ -979,7 +958,6 @@ class PushNotificationService {
       payloadMap['contactName'] = 'New message for schat user';
       payloadMap['body'] = 'New message';
       payloadMap['content'] = 'New message';
-      payloadMap['is_locked'] = 'true';
     } else {
       if (!payloadMap.containsKey('title') || payloadMap['title'] == null) {
         payloadMap['title'] = title;

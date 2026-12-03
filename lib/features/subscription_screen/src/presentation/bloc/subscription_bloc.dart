@@ -9,6 +9,10 @@ import 'subscription_state.dart';
 
 class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   final SubscriptionRepository _subscriptionRepository;
+  SubscriptionLoaded? _lastLoadedState;
+  String _pendingPlanId = '';
+  String _pendingPlanName = '';
+  String? _pendingCouponCode;
 
   SubscriptionBloc({SubscriptionRepository? subscriptionRepository})
       : _subscriptionRepository = subscriptionRepository ?? getIt<SubscriptionRepository>(),
@@ -37,11 +41,13 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
 
     plansResult.when(
       success: (plans) {
-        emit(SubscriptionLoaded(
+        final loaded = SubscriptionLoaded(
           plans: plans,
           selectedIndex: 0,
           availableCoupons: coupons,
-        ));
+        );
+        _lastLoadedState = loaded;
+        emit(loaded);
       },
       failure: (message, statusCode) {
         emit(SubscriptionFailure(error: message));
@@ -169,15 +175,20 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
 
         await enrollRes.when(
           success: (sub) async {
+            final isFree = selectedPlan.price <= 0 &&
+                selectedPlan.name.trim().toLowerCase() == 'free';
             try {
               final storage = getIt<StorageService>();
-              await storage.saveIsSubscribed(true);
+              await storage.saveIsSubscribed(!isFree);
               await storage.saveSubscriptionType(selectedPlan.name);
               if (sub.endDate.isNotEmpty) {
                 await storage.saveSubscriptionExpiresAt(sub.endDate);
               }
             } catch (_) {}
-            emit(const SubscriptionSuccess());
+            emit(SubscriptionSuccess(
+              isFreePlan: isFree,
+              planName: selectedPlan.name,
+            ));
           },
           failure: (err, _) {
             emit(SubscriptionFailure(error: err));
@@ -196,7 +207,11 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
 
       orderResult.when(
         success: (order) {
-          emit(currentState.copyWith(isProcessingPayment: false));
+          _lastLoadedState = currentState.copyWith(isProcessingPayment: false);
+          _pendingPlanId = selectedPlan.id;
+          _pendingPlanName = selectedPlan.name;
+          _pendingCouponCode = couponCode;
+          emit(_lastLoadedState!);
           emit(SubscriptionPaymentReady(
             order: order,
             plan: selectedPlan,
@@ -205,9 +220,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
           ));
         },
         failure: (err, _) {
-          emit(currentState.copyWith(isProcessingPayment: false));
+          _lastLoadedState = currentState.copyWith(isProcessingPayment: false);
           emit(SubscriptionFailure(error: err));
-          emit(currentState);
+          emit(_lastLoadedState!);
         },
       );
     }
@@ -217,16 +232,26 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     RazorpayPaymentSuccessEvent event,
     Emitter<SubscriptionState> emit,
   ) async {
-    String planId = '';
-    String? couponCode;
+    String planId = _pendingPlanId;
+    String planName = _pendingPlanName;
+    String? couponCode = _pendingCouponCode;
 
     final currentState = state;
     if (currentState is SubscriptionPaymentReady) {
       planId = currentState.plan.id;
+      planName = currentState.plan.name;
       couponCode = currentState.couponCode;
     }
 
-    emit(const SubscriptionLoading());
+    if (_lastLoadedState != null) {
+      emit(SubscriptionConfirming(
+        plans: _lastLoadedState!.plans,
+        selectedIndex: _lastLoadedState!.selectedIndex,
+        appliedCoupon: _lastLoadedState!.appliedCoupon,
+      ));
+    } else {
+      emit(const SubscriptionLoading());
+    }
 
     final verifyResult = await _subscriptionRepository.verifyRazorpayPayment(
       planId: planId,
@@ -236,13 +261,13 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       couponCode: couponCode,
     );
 
-    verifyResult.when(
+    await verifyResult.when(
       success: (subscription) async {
         try {
           final storage = getIt<StorageService>();
           await storage.saveIsSubscribed(true);
-          if (currentState is SubscriptionPaymentReady) {
-            await storage.saveSubscriptionType(currentState.plan.name);
+          if (planName.isNotEmpty) {
+            await storage.saveSubscriptionType(planName);
           }
           if (subscription.endDate.isNotEmpty) {
             await storage.saveSubscriptionExpiresAt(subscription.endDate);
@@ -251,8 +276,12 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
         emit(const SubscriptionSuccess());
       },
       failure: (message, statusCode) {
-        emit(SubscriptionFailure(error: message));
-        add(const LoadPlansEvent());
+        emit(SubscriptionFailure(error: 'Payment verification failed: $message'));
+        if (_lastLoadedState != null) {
+          emit(_lastLoadedState!.copyWith(isProcessingPayment: false));
+        } else {
+          add(const LoadPlansEvent());
+        }
       },
     );
   }
@@ -294,6 +323,11 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     Emitter<SubscriptionState> emit,
   ) {
     emit(SubscriptionFailure(error: event.error));
+    if (_lastLoadedState != null) {
+      emit(_lastLoadedState!.copyWith(isProcessingPayment: false));
+    } else {
+      add(const LoadPlansEvent());
+    }
   }
 
   Future<void> _onConfirmSubscription(
