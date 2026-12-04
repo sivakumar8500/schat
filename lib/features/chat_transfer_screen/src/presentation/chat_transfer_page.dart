@@ -8,7 +8,7 @@ import 'package:schat/features/chat_transfer_screen/src/presentation/pages/targe
 import 'package:schat/features/chat_transfer_screen/src/presentation/widgets/chat_view_request_card.dart';
 import 'package:schat/features/chat_transfer_screen/src/presentation/widgets/chat_view_request_dialog.dart';
 import 'package:schat/features/chat_transfer_screen/src/presentation/widgets/send_view_request_sheet.dart';
-import 'package:schat/features/dashboard_screen/src/presentation/dashboard_page.dart';
+import 'package:schat/common/widgets/app_home_background.dart';
 import 'package:schat/injection.dart';
 import 'package:schat/utils/common_colors.dart';
 import 'package:schat/utils/common_fontstyles.dart';
@@ -55,8 +55,6 @@ class _ChatTransferViewState extends State<_ChatTransferView> with SingleTickerP
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.colors.isDark;
-
     return BlocConsumer<ChatTransferBloc, ChatTransferState>(
       listener: (context, state) {
         if (state.errorMessage != null) {
@@ -100,12 +98,10 @@ class _ChatTransferViewState extends State<_ChatTransferView> with SingleTickerP
           backgroundColor: context.colors.scaffoldBackground,
           body: Stack(
             children: [
-              // Wave background matching Home Screen
-              Positioned.fill(
+              // Wave background matching latest Home Screen
+              const Positioned.fill(
                 child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: HomeBackgroundWavePainter(isDark: isDark),
-                  ),
+                  child: AppHomeBackground(),
                 ),
               ),
 
@@ -221,24 +217,23 @@ class _ChatTransferViewState extends State<_ChatTransferView> with SingleTickerP
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: List.generate(tabs.length, (index) {
-            final (label, count, isAlert) = tabs[index];
-            final isSelected = _tabController.index == index;
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Row(
+        children: List.generate(tabs.length, (index) {
+          final (label, count, isAlert) = tabs[index];
+          final isSelected = _tabController.index == index;
 
-            return Padding(
-              padding: const EdgeInsets.only(right: 10),
+          return Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: index < tabs.length - 1 ? 8 : 0),
               child: GestureDetector(
                 onTap: () {
                   _tabController.animateTo(index);
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: isSelected
                         ? activeColor
@@ -251,46 +246,49 @@ class _ChatTransferViewState extends State<_ChatTransferView> with SingleTickerP
                       width: 1,
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: isSelected
-                              ? activeTextColor
-                              : (isDark ? Colors.white70 : const Color(0xFF374151)),
-                          fontSize: 13.5,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                      if (count > 0) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                          decoration: BoxDecoration(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: TextStyle(
                             color: isSelected
-                                ? Colors.white.withValues(alpha: 0.25)
-                                : (isAlert ? const Color(0xFFE53935) : const Color(0xFF00873C)),
-                            borderRadius: BorderRadius.circular(10),
+                                ? activeTextColor
+                                : (isDark ? Colors.white70 : const Color(0xFF374151)),
+                            fontSize: 13,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                           ),
-                          child: Text(
-                            '$count',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
+                        ),
+                        if (count > 0) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? Colors.white.withValues(alpha: 0.25)
+                                  : (isAlert ? const Color(0xFFE53935) : const Color(0xFF00873C)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            );
-          }),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }

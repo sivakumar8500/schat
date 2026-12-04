@@ -70,7 +70,10 @@ class ChatTransferBloc extends Bloc<ChatTransferEvent, ChatTransferState> {
         } else if (type == 'new_message' && data['is_monitored'] == true) {
           final monitoredUserId = data['monitored_user_id']?.toString();
           if (monitoredUserId != null && state.selectedTargetUser?.id == monitoredUserId) {
-            add(LoadTargetConversations(targetUserId: monitoredUserId));
+            add(LoadTargetConversations(
+              targetUserId: monitoredUserId,
+              targetUser: state.selectedTargetUser,
+            ));
           }
         }
       }

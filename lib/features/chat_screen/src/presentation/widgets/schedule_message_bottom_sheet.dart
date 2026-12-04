@@ -21,6 +21,7 @@ import 'package:schat/utils/common_icons.dart';
 import 'package:schat/utils/common_spaces.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:schat/features/chat_screen/src/presentation/widgets/in_app_viewer.dart';
+import 'package:schat/common/widgets/upgrade_plan_bottom_sheet.dart';
 
 enum ScheduledMessageType { text, image, video, document, audio }
 
@@ -462,6 +463,16 @@ class _ScheduleMessageBottomSheetState extends State<ScheduleMessageBottomSheet>
   }
 
   void _startEditing(ScheduledMessageModel message) {
+    if (getIt.isRegistered<StorageService>() &&
+        !getIt<StorageService>().isPaidPlan()) {
+      UpgradePlanBottomSheet.show(
+        context,
+        featureName: 'Edit Scheduled Messages',
+        description:
+            'Editing scheduled messages is only available on Business and VIP plans. Upgrade your plan to unlock this feature.',
+      );
+      return;
+    }
     final localPath = _findLocalFileForScheduledMessage(message);
     setState(() {
       _editingMessage = message;

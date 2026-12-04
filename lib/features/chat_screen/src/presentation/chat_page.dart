@@ -13129,9 +13129,7 @@ class _ChatPageState extends State<ChatPage>
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    canClearForEveryone
-                        ? 'Are you sure you want to clear messages in this chat? Choose whether to clear for yourself or for both participants.'
-                        : 'Are you sure you want to clear messages in this chat for yourself?',
+                    'Are you sure you want to clear messages in this chat? Choose whether to clear for yourself or for both participants.',
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.45,
@@ -13219,71 +13217,79 @@ class _ChatPageState extends State<ChatPage>
                       ),
                     ),
                   ),
-                  // Button 2: Clear for everyone (VIP & Business only)
-                  if (canClearForEveryone) ...[
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () {
+                  // Button 2: Clear for everyone (shows UpgradePlanBottomSheet for Free users)
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (!canClearForEveryone) {
                           Navigator.pop(sheetCtx);
-                          _chatBloc.add(
-                            ClearChatEvent(
-                              conversationId: widget.conversationId,
-                              clearType: 'everyone',
-                            ),
+                          UpgradePlanBottomSheet.show(
+                            context,
+                            featureName: 'Clear for Everyone',
+                            description:
+                                'Clearing chat for both participants is only available on Business and VIP plans. Upgrade your plan to unlock this feature.',
                           );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 14,
-                            horizontal: 16,
+                          return;
+                        }
+                        Navigator.pop(sheetCtx);
+                        _chatBloc.add(
+                          ClearChatEvent(
+                            conversationId: widget.conversationId,
+                            clearType: 'everyone',
                           ),
-                          alignment: Alignment.centerLeft,
-                          backgroundColor: const Color(0xFFD92D20),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 16,
                         ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.groups_rounded,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                            SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Clear for everyone',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Permanently clears messages for all participants',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.normal,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        alignment: Alignment.centerLeft,
+                        backgroundColor: const Color(0xFFD92D20),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.groups_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Clear for everyone',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Permanently clears messages for all participants',
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 12),
 
                   // Cancel Button

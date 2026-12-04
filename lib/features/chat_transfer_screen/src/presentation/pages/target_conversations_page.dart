@@ -10,7 +10,7 @@ import 'package:schat/features/chat_transfer_screen/src/presentation/bloc/chat_t
 import 'package:schat/features/chat_transfer_screen/src/presentation/bloc/chat_transfer_state.dart';
 import 'package:schat/features/dashboard_screen/src/domain/models/chat_model.dart';
 import 'package:schat/features/dashboard_screen/src/presentation/bloc/chats_bloc.dart';
-import 'package:schat/features/dashboard_screen/src/presentation/dashboard_page.dart';
+import 'package:schat/common/widgets/app_home_background.dart';
 import 'package:schat/utils/common_colors.dart';
 import 'package:schat/utils/common_fontstyles.dart';
 import 'package:schat/utils/common_notifications.dart';
@@ -82,12 +82,10 @@ class _TargetConversationsPageState extends State<TargetConversationsPage> {
       backgroundColor: context.colors.scaffoldBackground,
       body: Stack(
         children: [
-          // Wave canvas matching Home Screen
-          Positioned.fill(
+          // Wave canvas matching latest Home Screen
+          const Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: HomeBackgroundWavePainter(isDark: isDark),
-              ),
+              child: AppHomeBackground(),
             ),
           ),
 
@@ -714,7 +712,17 @@ class _TargetConversationsPageState extends State<TargetConversationsPage> {
               targetUserId: widget.targetUser.id,
             ),
           ),
-        );
+        ).then((_) {
+          if (mounted) {
+            context.read<ChatTransferBloc>().add(
+                  LoadTargetConversations(
+                    targetUserId: widget.targetUser.id,
+                    targetUser: widget.targetUser,
+                    sharedAccessToken: widget.sharedAccessToken,
+                  ),
+                );
+          }
+        });
       },
       child: Container(
         color: Colors.transparent,
